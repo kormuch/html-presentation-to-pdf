@@ -1,6 +1,6 @@
 # HTML Presentation to PDF
 
-Converts HTML slide decks to vector PDF with selectable text, sidebar navigation, and page numbers. Renders each slide in a headless browser via Playwright, then stitches the pages into a single PDF using pdf-lib.
+Converts any HTML slide presentation (slide deck or single page) to vector PDF with selectable text. Renders each slide in a headless browser via Playwright, then stitches the pages into a single PDF using pdf-lib.
 
 ## Requirements
 
@@ -11,45 +11,57 @@ Converts HTML slide decks to vector PDF with selectable text, sidebar navigation
 ## Usage
 
 ```bash
-# Windows
+# Single file
 build_pdf.bat presentation.html
-
-# Direct
 node build_pdf.mjs presentation.html
 node build_pdf.mjs presentation.html custom_output.pdf
+
+# Batch mode: convert all HTMLs in input/ to PDFs in output/
+build_all.bat
 ```
 
-Output defaults to `<input_name>.pdf` in the same directory.
+Output defaults to `<input_name>.pdf` in the same directory (single file mode) or `output/` (batch mode).
 
-## Creating a Presentation
+## Batch Mode
 
-1. Copy `example_churn_netflix.html` and rename it
-2. Edit the slides (each `<div class="slide" data-slide="N" data-chapter="X">` is one page)
-3. Update `TOTAL` and the `chapters` array in the `<script>` block
-4. Run the build command
+1. Drop HTML files into the `input/` folder
+2. Run `build_all.bat`
+3. PDFs appear in `output/`
 
-## Slide Structure
+## Supported Presentation Formats
 
-```html
-<div class="slide" data-slide="1" data-chapter="0">
-  <div class="slide-chapter">Chapter Name</div>
-  <div class="slide-title">Slide Title</div>
-  <!-- content -->
-</div>
-```
+The tool auto-detects how slides are structured:
 
-## Chapter Navigation (Sidebar)
+| Strategy | Detection | Navigation |
+|---|---|---|
+| `slide-class-goTo` | `.slide` elements + `goTo()` function | `goTo(index)` |
+| `slide-class-show` | `.slide` elements + `show()` function | `show(index)` |
+| `revealjs` | `Reveal` object present | `Reveal.slide(index)` |
+| `impressjs` | `.step` elements + `impress()` | `impress().goto(step)` |
+| `slide-class-manual` | `.slide` elements without nav function | Manual `.active` toggling |
+| `section-elements` | `<section>` elements (>2) | Manual display toggling |
+| `data-slide-attr` | `[data-slide]` attributes | Manual display toggling |
+| `single-page` | Nothing detected | Full page as PDF |
 
-The sidebar is defined in the `<script>` block and rendered into the PDF as a clickable table of contents:
+## Logging
 
-```javascript
-const TOTAL = 20;
-const chapters = [
-  { id: 0, label: '',       name: 'Opening',    slides: [1, 2] },
-  { id: 1, label: 'Part 1', name: 'Topic',      slides: [3, 4, 5] },
-  // ...
-];
-```
+- **Console**: live progress
+- **`build_pdf.log`** / **`build_all.log`**: bat-level log (pre-flight checks)
+- **`<name>.build.log`**: script-level log (slide detection, rendering details, errors)
+
+## Error Handling
+
+The .bat checks before starting:
+- Input file exists?
+- Node.js installed?
+- npm dependencies installed?
+- On failure: specific fix suggestions in log
+
+The script additionally checks:
+- Playwright Chromium launchable? (most common error: forgot `npx playwright install chromium`)
+- Page loaded?
+- Slides detected?
+- Each slide visible after navigation?
 
 ## Viewport / PDF Size
 
@@ -59,8 +71,9 @@ Default: 1440x810px (16:9). Adjustable via `WIDTH` and `HEIGHT` constants in `bu
 
 - **Node.js** -- runtime
 - **Playwright** -- headless Chromium rendering
-- **pdf-lib** -- PDF stitching, page numbers, sidebar navigation
+- **pdf-lib** -- PDF stitching
 
-## Example
+## Examples
 
-`example_churn_netflix.html` -- a 20-slide Customer Churn Prediction presentation.
+- `example_churn_netflix.html` -- Customer Churn Prediction (20 slides)
+- `FL Security Concepts -- Intern Explainer.htm` -- Federated Learning Security (34 slides)
